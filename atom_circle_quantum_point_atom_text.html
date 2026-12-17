@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atom Circle — Quantum Point Atom Text</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #101e40 0%, #070b18 58%, #02040a 100%);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    #atomCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .glass-panel {
+      background: rgba(9, 15, 32, 0.74);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 12px 42px rgba(0, 0, 0, 0.5);
+    }
+
+    .chip-btn {
+      transition: all 0.18s ease;
+    }
+
+    .chip-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .chip-btn:active {
+      transform: translateY(0);
+    }
+
+    .palette-dot {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .palette-dot.active {
+      transform: scale(1.22);
+      box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #ffffff;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- Main Interactive Canvas -->
+  <canvas id="atomCanvas"></canvas>
+
+  <!-- Top Header Bar -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
+    <div class="pointer-events-auto glass-panel flex items-center gap-2.5 rounded-2xl px-3.5 py-2">
+      <span id="statusDot" class="h-2.5 w-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+      <div class="leading-tight">
+        <h1 class="text-xs sm:text-sm font-semibold tracking-wide text-slate-100">Atom Circle</h1>
+        <p id="statusLabel" class="text-[11px] text-slate-400">Orbital Atom · 3D</p>
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button
+        id="stopCycleBtn"
+        type="button"
+        class="hidden glass-panel chip-btn rounded-xl border-amber-400/40 px-3 py-2 text-xs font-medium text-amber-300 hover:bg-amber-500/20"
+      >
+        Stop Loop
+      </button>
+      <button
+        id="scatterBtn"
+        type="button"
+        title="Shockwave / Scatter point atoms"
+        class="glass-panel chip-btn rounded-xl px-3 py-2 text-xs font-medium text-slate-200 hover:border-sky-400/40 hover:text-white"
+      >
+        Pulse
+      </button>
+      <button
+        id="settingsToggleBtn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="settingsPanel"
+        class="glass-panel chip-btn rounded-xl px-3 py-2 text-xs font-medium text-slate-200 hover:border-sky-400/40 hover:text-white"
+      >
+        Style
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Style Panel -->
+  <aside
+    id="settingsPanel"
+    class="hidden fixed top-16 right-4 sm:right-6 z-30 glass-panel w-64 rounded-2xl p-4 text-xs text-slate-200"
+  >
+    <div class="mb-3 flex items-center justify-between">
+      <span class="font-semibold text-slate-100">Quantum Style</span>
+      <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-white px-1">✕</button>
+    </div>
+
+    <div class="mb-3.5">
+      <div class="mb-2 text-[11px] text-slate-400">Color Palette</div>
+      <div class="flex items-center gap-3">
+        <button type="button" data-palette="cyan" aria-label="Cyan Quantum" class="palette-dot active h-6 w-6 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-400"></button>
+        <button type="button" data-palette="plasma" aria-label="Neon Plasma" class="palette-dot h-6 w-6 rounded-full bg-gradient-to-tr from-fuchsia-500 to-cyan-400"></button>
+        <button type="button" data-palette="solar" aria-label="Solar Gold" class="palette-dot h-6 w-6 rounded-full bg-gradient-to-tr from-amber-500 to-rose-400"></button>
+        <button type="button" data-palette="emerald" aria-label="Emerald Pulse" class="palette-dot h-6 w-6 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-300"></button>
+      </div>
+    </div>
+
+    <div class="mb-3.5">
+      <div class="mb-1.5 flex items-center justify-between text-[11px] text-slate-400">
+        <span>Point Size</span>
+        <span id="pointSizeVal" class="text-slate-200">2.4 px</span>
+      </div>
+      <input
+        id="pointSizeRange"
+        type="range"
+        min="1.4"
+        max="4.2"
+        step="0.2"
+        value="2.4"
+        class="w-full accent-sky-400 cursor-pointer"
+      />
+    </div>
+
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] text-slate-400">Show Orbit Rings</span>
+        <button
+          id="toggleRingsBtn"
+          type="button"
+          class="rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-[11px] font-medium text-sky-300"
+        >
+          On
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] text-slate-400">Quantum Web Lines</span>
+        <button
+          id="toggleWebBtn"
+          type="button"
+          class="rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-[11px] font-medium text-sky-300"
+        >
+          On
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] text-slate-400">3D Mouse Tilt</span>
+        <button
+          id="toggleTiltBtn"
+          type="button"
+          class="rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-[11px] font-medium text-sky-300"
+        >
+          On
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Interactive Control Bar -->
+  <footer class="pointer-events-none fixed bottom-0 left-0 right-0 z-20 flex justify-center px-3 pb-4 sm:px-6 sm:pb-6">
+    <div class="pointer-events-auto glass-panel w-full max-w-xl rounded-2xl p-3 sm:p-3.5">
+      <!-- Quick Examples & Mode Switch -->
+      <div class="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-slate-400 mr-0.5">Try:</span>
+          <button
+            type="button"
+            data-preset="KTB"
+            class="preset-btn chip-btn rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/30"
+          >
+            KTB
+          </button>
+          <button
+            type="button"
+            data-preset="ATOM"
+            class="preset-btn chip-btn rounded-lg bg-slate-800/80 border border-slate-700 px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-sky-400/40 hover:text-white"
+          >
+            ATOM
+          </button>
+          <button
+            type="button"
+            data-preset="HELLO"
+            class="preset-btn chip-btn rounded-lg bg-slate-800/80 border border-slate-700 px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-sky-400/40 hover:text-white"
+          >
+            HELLO
+          </button>
+          <button
+            type="button"
+            data-preset="KTB, FUTURE, 2026"
+            class="preset-btn chip-btn rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/40 px-2.5 py-1 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/30"
+          >
+            Story Loop
+          </button>
+        </div>
+
+        <button
+          id="atomModeBtn"
+          type="button"
+          class="chip-btn rounded-lg bg-indigo-500/20 border border-indigo-400/40 px-2.5 py-1 text-xs font-medium text-indigo-200 hover:bg-indigo-500/30"
+        >
+          Atom Circle
+        </button>
+      </div>
+
+      <!-- Send Text Form -->
+      <form id="textForm" class="flex items-center gap-2">
+        <input
+          id="textInput"
+          type="text"
+          maxlength="48"
+          value="KTB"
+          placeholder="Type text or comma list (e.g. KTB, 2026)..."
+          autocomplete="off"
+          class="min-w-0 flex-1 rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2.5 text-sm text-white placeholder-slate-400 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/25"
+        />
+        <button
+          id="sendBtn"
+          type="submit"
+          class="chip-btn shrink-0 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 hover:from-sky-400 hover:to-indigo-400"
+        >
+          Send
+        </button>
+      </form>
+    </div>
+  </footer>
+
+  <!-- Subtle Toast Feedback -->
+  <div
+    id="toast"
+    class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 rounded-full bg-slate-900/90 border border-slate-700 px-3.5 py-1.5 text-xs text-slate-200 opacity-0 transition-opacity duration-200"
+  ></div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('atomCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const textForm = document.getElementById('textForm');
+      const textInput = document.getElementById('textInput');
+      const atomModeBtn = document.getElementById('atomModeBtn');
+      const scatterBtn = document.getElementById('scatterBtn');
+      const stopCycleBtn = document.getElementById('stopCycleBtn');
+      const statusLabel = document.getElementById('statusLabel');
+      const statusDot = document.getElementById('statusDot');
+      const settingsToggleBtn = document.getElementById('settingsToggleBtn');
+      const settingsPanel = document.getElementById('settingsPanel');
+      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+      const pointSizeRange = document.getElementById('pointSizeRange');
+      const pointSizeVal = document.getElementById('pointSizeVal');
+      const toggleRingsBtn = document.getElementById('toggleRingsBtn');
+      const toggleWebBtn = document.getElementById('toggleWebBtn');
+      const toggleTiltBtn = document.getElementById('toggleTiltBtn');
+      const toastEl = document.getElementById('toast');
+
+      const PALETTES = {
+        cyan: {
+          colors: ['#38bdf8', '#60a5fa', '#818cf8', '#e0f2fe'],
+          ring: 'rgba(56, 189, 248, 0.24)',
+          webRgb: '56, 189, 248',
+          shockRgb: '125, 211, 252',
+          glow: 'rgba(56, 189, 248, 0.19)',
+          tracer: '#7dd3fc',
+          dot: '#38bdf8'
+        },
+        plasma: {
+          colors: ['#e879f9', '#c084fc', '#22d3ee', '#fdf4ff'],
+          ring: 'rgba(232, 121, 249, 0.24)',
+          webRgb: '232, 121, 249',
+          shockRgb: '240, 171, 252',
+          glow: 'rgba(192, 132, 252, 0.19)',
+          tracer: '#f0abfc',
+          dot: '#e879f9'
+        },
+        solar: {
+          colors: ['#fbbf24', '#fb923c', '#fb7185', '#fef3c7'],
+          ring: 'rgba(251, 191, 36, 0.24)',
+          webRgb: '251, 191, 36',
+          shockRgb: '253, 224, 71',
+          glow: 'rgba(251, 146, 60, 0.19)',
+          tracer: '#fde047',
+          dot: '#fbbf24'
+        },
+        emerald: {
+          colors: ['#34d399', '#2dd4bf', '#38bdf8', '#d1fae5'],
+          ring: 'rgba(52, 211, 153, 0.24)',
+          webRgb: '52, 211, 153',
+          shockRgb: '110, 231, 183',
+          glow: 'rgba(45, 212, 191, 0.19)',
+          tracer: '#6ee7b7',
+          dot: '#34d399'
+        }
+      };
+
+      // True 3D orbital planes for Atom Circle
+      const ORBITS_3D = [
+        { tiltZ: 0, tiltX: 1.18, speed: 1.05, rScale: 1.0 },
+        { tiltZ: Math.PI / 3, tiltX: 1.18, speed: -1.15, rScale: 1.0 },
+        { tiltZ: (2 * Math.PI) / 3, tiltX: 1.18, speed: 1.0, rScale: 1.0 },
+        { tiltZ: 0.2, tiltX: 0.22, speed: 0.52, rScale: 1.28 } // Outer shell
+      ];
+
+      const PARTICLE_COUNT = 920;
+      const TRACER_COUNT = 7;
+
+      const state = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        dpr: Math.min(window.devicePixelRatio || 1, 2),
+        mode: 'atom', // 'atom' | 'text'
+        currentText: '',
+        paletteKey: 'cyan',
+        basePointSize: 2.4,
+        showRings: true,
+        showWeb: true,
+        enableTilt: true,
+        time: 0,
+        animId: null,
+        rotX: 0,
+        rotY: 0,
+        targetRotX: 0,
+        targetRotY: 0,
+        pointer: { x: -9999, y: -9999, active: false },
+        cycleWords: [],
+        cycleIndex: 0,
+        cycleTimer: null,
+        textPointCount: 0
+      };
+
+      const sampleCanvas = document.createElement('canvas');
+      const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+
+      const particles = [];
+      const shockwaves = [];
+      const tracers = [];
+
+      function getCenter() {
+        const bottomOffset = state.height < 640 ? 48 : 36;
+        return {
+          x: state.width * 0.5,
+          y: state.height * 0.5 - bottomOffset
+        };
+      }
+
+      function getAtomRadius() {
+        const minDim = Math.min(state.width, state.height - 160);
+        return Math.max(76, Math.min(minDim * 0.31, 200));
+      }
+
+      // 3D rotation helper (applies interactive tilt + perspective)
+      function project3D(x, y, z, center) {
+        // Rotate around Y then X
+        const cosY = Math.cos(state.rotY);
+        const sinY = Math.sin(state.rotY);
+        const x1 = x * cosY + z * sinY;
+        const z1 = -x * sinY + z * cosY;
+
+        const cosX = Math.cos(state.rotX);
+        const sinX = Math.sin(state.rotX);
+        const y2 = y * cosX - z1 * sinX;
+        const z2 = y * sinX + z1 * cosX;
+
+        const fov = 720;
+        const scale = fov / (fov + z2 + 120);
+        return {
+          sx: center.x + x1 * scale,
+          sy: center.y + y2 * scale,
+          scale,
+          depth: z2
+        };
+      }
+
+      function spawnShockwave(strength = 1) {
+        shockwaves.push({ r: 12, maxR: Math.max(state.width, state.height) * 0.48 * strength, alpha: 0.72, speed: 12 });
+        shockwaves.push({ r: 2, maxR: Math.max(state.width, state.height) * 0.36 * strength, alpha: 0.45, speed: 8.5 });
+      }
+
+      function applyVortexImpulse(strength = 1) {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const dist = Math.hypot(p.x, p.y) || 1;
+          // Tangential swirl + slight radial kick
+          const tx = -p.y / dist;
+          const ty = p.x / dist;
+          const swirl = (7 + Math.random() * 6) * strength;
+          p.vx += tx * swirl + (Math.random() - 0.5) * 3.5;
+          p.vy += ty * swirl + (Math.random() - 0.5) * 3.5;
+          p.vz += (Math.random() - 0.5) * 8 * strength;
+        }
+      }
+
+      function initParticles() {
+        particles.length = 0;
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          let role = 'orbit';
+          let orbitIndex = i % 3;
+          let nucTheta = Math.random() * Math.PI * 2;
+          let nucPhi = Math.acos(2 * Math.random() - 1);
+          let nucRadius = Math.pow(Math.random(), 0.55) * 28;
+
+          if (i < 165) {
+            role = 'nucleus';
+          } else if (i >= PARTICLE_COUNT - 150) {
+            role = 'halo';
+            orbitIndex = 3;
+          }
+
+          particles.push({
+            // Local 3D coordinates centered around (0, 0, 0)
+            x: (Math.random() - 0.5) * 320,
+            y: (Math.random() - 0.5) * 320,
+            z: (Math.random() - 0.5) * 160,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            tx: 0,
+            ty: 0,
+            tz: 0,
+            sx: 0,
+            sy: 0,
+            scale: 1,
+            role,
+            orbitIndex,
+            angle: Math.random() * Math.PI * 2,
+            orbitOffset: (Math.random() - 0.5) * 10,
+            orbitSpeedMul: 0.78 + Math.random() * 0.46,
+            nucTheta,
+            nucPhi,
+            nucRadius,
+            nucSpeed: (Math.random() * 1.3 + 0.5) * (Math.random() < 0.5 ? 1 : -1),
+            sizeMul: 0.65 + Math.random() * 0.85,
+            colorIndex: i % 4,
+            phase: Math.random() * Math.PI * 2,
+            isTextPoint: false
+          });
+        }
+
+        // Shooting tracer electrons
+        tracers.length = 0;
+        for (let i = 0; i < TRACER_COUNT; i++) {
+          tracers.push({
+            orbitIndex: i % ORBITS_3D.length,
+            angle: (i / TRACER_COUNT) * Math.PI * 2,
+            speed: (2.2 + Math.random() * 1.4) * (i % 2 === 0 ? 1 : -1),
+            trail: []
+          });
+        }
+      }
+
+      function sampleTextPoints(rawText) {
+        const text = rawText.trim();
+        if (!text) return [];
+
+        const maxW = Math.max(240, state.width * 0.82);
+        const maxH = Math.max(120, (state.height - 210) * 0.54);
+
+        const cw = Math.floor(Math.min(1000, Math.max(360, state.width)));
+        const ch = Math.floor(Math.min(440, Math.max(200, maxH + 80)));
+        sampleCanvas.width = cw;
+        sampleCanvas.height = ch;
+
+        sampleCtx.clearRect(0, 0, cw, ch);
+
+        let fontSize = Math.floor(Math.min(200, maxH * 0.86));
+        sampleCtx.textAlign = 'center';
+        sampleCtx.textBaseline = 'middle';
+
+        while (fontSize > 28) {
+          sampleCtx.font = `900 ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+          const metrics = sampleCtx.measureText(text);
+          if (metrics.width <= maxW * 0.92) break;
+          fontSize -= 4;
+        }
+
+        sampleCtx.fillStyle = '#ffffff';
+        sampleCtx.fillText(text, cw / 2, ch / 2);
+
+        const imgData = sampleCtx.getImageData(0, 0, cw, ch).data;
+
+        let step = text.length <= 4 ? 5 : text.length <= 8 ? 4 : 3;
+        let points = [];
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          points = [];
+          for (let y = 0; y < ch; y += step) {
+            for (let x = 0; x < cw; x += step) {
+              const alpha = imgData[(y * cw + x) * 4 + 3];
+              if (alpha > 135) {
+                points.push({ x: x - cw / 2, y: y - ch / 2 });
+              }
+            }
+          }
+          if (points.length <= PARTICLE_COUNT - 130) break;
+          step += 1;
+        }
+
+        const maxTextParticles = PARTICLE_COUNT - 130;
+        if (points.length > maxTextParticles) {
+          const sampled = [];
+          const stride = points.length / maxTextParticles;
+          for (let i = 0; i < maxTextParticles; i++) {
+            sampled.push(points[Math.floor(i * stride)]);
+          }
+          points = sampled;
+        }
+
+        for (let i = points.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = points[i];
+          points[i] = points[j];
+          points[j] = tmp;
+        }
+
+        return points;
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.style.opacity = '1';
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toastEl.style.opacity = '0';
+        }, 1800);
+      }
+
+      function stopCycle() {
+        if (state.cycleTimer) {
+          clearInterval(state.cycleTimer);
+          state.cycleTimer = null;
+        }
+        state.cycleWords = [];
+        state.cycleIndex = 0;
+        stopCycleBtn.classList.add('hidden');
+      }
+
+      function updateStatusUI() {
+        const pal = PALETTES[state.paletteKey];
+        statusDot.style.backgroundColor = pal.dot;
+        statusDot.style.boxShadow = `0 0 10px ${pal.dot}`;
+
+        if (state.mode === 'atom') {
+          statusLabel.textContent = `Orbital Atom · ${PARTICLE_COUNT} pts`;
+          atomModeBtn.classList.add('ring-1', 'ring-indigo-300/70');
+        } else if (state.cycleWords.length > 1) {
+          statusLabel.textContent = `Loop ${state.cycleIndex + 1}/${state.cycleWords.length} · "${state.currentText}"`;
+          atomModeBtn.classList.remove('ring-1', 'ring-indigo-300/70');
+        } else {
+          statusLabel.textContent = `Point Atom "${state.currentText}" · ${state.textPointCount} pts`;
+          atomModeBtn.classList.remove('ring-1', 'ring-indigo-300/70');
+        }
+      }
+
+      function applySingleWord(rawText, triggerEffects = true) {
+        const clean = rawText.trim().toUpperCase();
+        if (!clean) {
+          applyAtomMode(triggerEffects);
+          return;
+        }
+
+        const pts = sampleTextPoints(clean);
+        if (pts.length === 0) {
+          showToast('Could not render that text');
+          return;
+        }
+
+        state.mode = 'text';
+        state.currentText = clean;
+        state.textPointCount = pts.length;
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (i < pts.length) {
+            p.isTextPoint = true;
+            p.tx = pts[i].x;
+            p.ty = pts[i].y;
+            p.tz = (Math.random() - 0.5) * 14;
+          } else {
+            p.isTextPoint = false;
+            p.angle = (i / (particles.length - pts.length)) * Math.PI * 2;
+          }
+        }
+
+        if (triggerEffects) {
+          spawnShockwave(1);
+          applyVortexImpulse(1);
+        }
+        updateStatusUI();
+      }
+
+      function handleTextInput(rawInput) {
+        stopCycle();
+        const parts = rawInput
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+        if (parts.length === 0) {
+          applyAtomMode(true);
+          showToast('Atom Circle active');
+          return;
+        }
+
+        if (parts.length === 1) {
+          applySingleWord(parts[0], true);
+          showToast(`Formed "${parts[0].toUpperCase()}"`);
+        } else {
+          state.cycleWords = parts.map((w) => w.toUpperCase());
+          state.cycleIndex = 0;
+          stopCycleBtn.classList.remove('hidden');
+          applySingleWord(state.cycleWords[0], true);
+          showToast(`Story Loop (${state.cycleWords.length} words)`);
+
+          state.cycleTimer = setInterval(() => {
+            state.cycleIndex = (state.cycleIndex + 1) % state.cycleWords.length;
+            applySingleWord(state.cycleWords[state.cycleIndex], true);
+          }, 3400);
+        }
+      }
+
+      function applyAtomMode(triggerEffects = true) {
+        stopCycle();
+        state.mode = 'atom';
+        state.currentText = '';
+        state.textPointCount = 0;
+        for (let i = 0; i < particles.length; i++) {
+          particles[i].isTextPoint = false;
+        }
+        if (triggerEffects) {
+          spawnShockwave(0.85);
+          applyVortexImpulse(0.9);
+        }
+        updateStatusUI();
+      }
+
+      function scatterParticles() {
+        spawnShockwave(1.15);
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const dist = Math.hypot(p.x, p.y, p.z) || 1;
+          const force = 14 + Math.random() * 14;
+          p.vx += (p.x / dist) * force + (Math.random() - 0.5) * 7;
+          p.vy += (p.y / dist) * force + (Math.random() - 0.5) * 7;
+          p.vz += (p.z / dist) * force + (Math.random() - 0.5) * 7;
+        }
+      }
+
+      function resizeCanvas() {
+        state.width = window.innerWidth;
+        state.height = window.innerHeight;
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(state.width * state.dpr);
+        canvas.height = Math.floor(state.height * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+        if (state.mode === 'text' && state.currentText) {
+          applySingleWord(state.currentText, false);
+        }
+      }
+
+      // Compute 3D position on a tilted orbital ring
+      function orbitPoint3D(orb, idx, angle, baseR, offset = 0) {
+        const r = baseR * orb.rScale + offset;
+        const rotZ = orb.tiltZ + state.time * (idx === 3 ? 0.08 : 0.14 * (idx % 2 === 0 ? 1 : -1));
+        const x0 = Math.cos(angle) * r;
+        const y0 = Math.sin(angle) * r;
+        // Tilt around X axis for 3D depth
+        const y1 = y0 * Math.cos(orb.tiltX);
+        const z1 = y0 * Math.sin(orb.tiltX);
+        // Rotate around Z axis
+        const cosZ = Math.cos(rotZ);
+        const sinZ = Math.sin(rotZ);
+        return {
+          x: x0 * cosZ - y1 * sinZ,
+          y: x0 * sinZ + y1 * cosZ,
+          z: z1
+        };
+      }
+
+      function drawOrbitalRings3D(center, baseR, pal) {
+        if (!state.showRings) return;
+        ctx.save();
+
+        if (state.mode === 'atom') {
+          const segments = 72;
+          ORBITS_3D.forEach((orb, idx) => {
+            ctx.beginPath();
+            for (let s = 0; s <= segments; s++) {
+              const a = (s / segments) * Math.PI * 2;
+              const pt = orbitPoint3D(orb, idx, a, baseR, 0);
+              const proj = project3D(pt.x, pt.y, pt.z, center);
+              if (s === 0) ctx.moveTo(proj.sx, proj.sy);
+              else ctx.lineTo(proj.sx, proj.sy);
+            }
+            ctx.strokeStyle = pal.ring;
+            ctx.lineWidth = idx === 3 ? 1 : 1.25;
+            if (idx === 3) ctx.setLineDash([4, 8]);
+            else ctx.setLineDash([]);
+            ctx.stroke();
+          });
+        } else {
+          // 3D halo ring framing the point-atom text
+          const haloRx = Math.min(state.width * 0.44, Math.max(baseR * 1.48, state.currentText.length * 36 + 72));
+          const haloRy = Math.min(state.height * 0.34, Math.max(baseR * 0.94, 114));
+          const segments = 72;
+          ctx.beginPath();
+          for (let s = 0; s <= segments; s++) {
+            const a = (s / segments) * Math.PI * 2;
+            const lx = Math.cos(a) * haloRx;
+            const ly = Math.sin(a) * haloRy;
+            const lz = Math.sin(a * 2 + state.time) * 28;
+            const proj = project3D(lx, ly, lz, center);
+            if (s === 0) ctx.moveTo(proj.sx, proj.sy);
+            else ctx.lineTo(proj.sx, proj.sy);
+          }
+          ctx.strokeStyle = pal.ring;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 9]);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawShockwaves(center, pal) {
+        if (shockwaves.length === 0) return;
+        ctx.save();
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += sw.speed;
+          sw.alpha *= 0.935;
+          if (sw.r >= sw.maxR || sw.alpha < 0.015) {
+            shockwaves.splice(i, 1);
+            continue;
+          }
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, sw.r, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${pal.shockRgb}, ${sw.alpha.toFixed(3)})`;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Fast spatial-grid Quantum Connection Web
+      function drawQuantumWeb(pal) {
+        if (!state.showWeb) return;
+        const maxDist = state.mode === 'text' ? 23 : 28;
+        const maxDistSq = maxDist * maxDist;
+        const cellSize = maxDist;
+        const grid = new Map();
+
+        // Insert active particles (subset for buttery 60fps)
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (state.mode === 'text' && !p.isTextPoint) continue;
+          const cx = Math.floor(p.sx / cellSize);
+          const cy = Math.floor(p.sy / cellSize);
+          const key = (cx << 16) ^ cy;
+          let bucket = grid.get(key);
+          if (!bucket) {
+            bucket = [];
+            grid.set(key, bucket);
+          }
+          if (bucket.length < 7) bucket.push(p);
+        }
+
+        ctx.save();
+        ctx.lineWidth = 0.75;
+
+        for (let i = 0; i < particles.length; i += 2) {
+          const p = particles[i];
+          if (state.mode === 'text' && !p.isTextPoint) continue;
+          const cx = Math.floor(p.sx / cellSize);
+          const cy = Math.floor(p.sy / cellSize);
+
+          let links = 0;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = -1; oy <= 1; oy++) {
+              const bucket = grid.get(((cx + ox) << 16) ^ (cy + oy));
+              if (!bucket) continue;
+              for (let k = 0; k < bucket.length; k++) {
+                const q = bucket[k];
+                if (q === p) continue;
+                const dx = p.sx - q.sx;
+                const dy = p.sy - q.sy;
+                const dSq = dx * dx + dy * dy;
+                if (dSq < maxDistSq && dSq > 4) {
+                  const alpha = (1 - Math.sqrt(dSq) / maxDist) * 0.28;
+                  ctx.strokeStyle = `rgba(${pal.webRgb}, ${alpha.toFixed(3)})`;
+                  ctx.beginPath();
+                  ctx.moveTo(p.sx, p.sy);
+                  ctx.lineTo(q.sx, q.sy);
+                  ctx.stroke();
+                  links++;
+                  if (links >= 3) break;
+                }
+              }
+              if (links >= 3) break;
+            }
+            if (links >= 3) break;
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawShootingTracers(center, baseR, pal) {
+        const haloRx = Math.min(state.width * 0.44, Math.max(baseR * 1.48, state.currentText.length * 36 + 72));
+        const haloRy = Math.min(state.height * 0.34, Math.max(baseR * 0.94, 114));
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        for (let i = 0; i < tracers.length; i++) {
+          const tr = tracers[i];
+          tr.angle += 0.016 * tr.speed;
+          let pt;
+          if (state.mode === 'atom') {
+            const orb = ORBITS_3D[tr.orbitIndex];
+            pt = orbitPoint3D(orb, tr.orbitIndex, tr.angle, baseR, 0);
+          } else {
+            const a = tr.angle * 0.65;
+            pt = {
+              x: Math.cos(a) * haloRx,
+              y: Math.sin(a) * haloRy,
+              z: Math.sin(a * 2 + state.time) * 32
+            };
+          }
+
+          const proj = project3D(pt.x, pt.y, pt.z, center);
+          tr.trail.push({ x: proj.sx, y: proj.sy });
+          if (tr.trail.length > 14) tr.trail.shift();
+
+          for (let j = 1; j < tr.trail.length; j++) {
+            const frac = j / tr.trail.length;
+            ctx.beginPath();
+            ctx.moveTo(tr.trail[j - 1].x, tr.trail[j - 1].y);
+            ctx.lineTo(tr.trail[j].x, tr.trail[j].y);
+            ctx.strokeStyle = `rgba(${pal.shockRgb}, ${(frac * 0.55).toFixed(3)})`;
+            ctx.lineWidth = frac * 2.6;
+            ctx.stroke();
+          }
+
+          // Bright electron head
+          ctx.beginPath();
+          ctx.arc(proj.sx, proj.sy, 2.8 * proj.scale, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function tick() {
+        state.time += 0.016;
+        const pal = PALETTES[state.paletteKey];
+        const center = getCenter();
+        const baseR = getAtomRadius();
+
+        // Smooth 3D tilt easing
+        if (!state.enableTilt) {
+          state.targetRotX = 0;
+          state.targetRotY = 0;
+        } else if (!state.pointer.active) {
+          // Gentle ambient breathing tilt when idle
+          state.targetRotX = Math.sin(state.time * 0.45) * 0.12;
+          state.targetRotY = Math.cos(state.time * 0.38) * 0.16;
+        }
+        state.rotX += (state.targetRotX - state.rotX) * 0.06;
+        state.rotY += (state.targetRotY - state.rotY) * 0.06;
+
+        // Motion trail clear
+        ctx.fillStyle = 'rgba(5, 9, 20, 0.30)';
+        ctx.fillRect(0, 0, state.width, state.height);
+
+        // Ambient center energy bloom
+        const grad = ctx.createRadialGradient(center.x, center.y, 4, center.x, center.y, baseR * 1.75);
+        grad.addColorStop(0, pal.glow);
+        grad.addColorStop(1, 'rgba(5, 9, 20, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, state.width, state.height);
+
+        drawOrbitalRings3D(center, baseR, pal);
+        drawShockwaves(center, pal);
+
+        const haloRx = Math.min(state.width * 0.44, Math.max(baseR * 1.48, state.currentText.length * 36 + 72));
+        const haloRy = Math.min(state.height * 0.34, Math.max(baseR * 0.94, 114));
+
+        // Update physics & project 3D -> 2D
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          let targetX = p.tx;
+          let targetY = p.ty;
+          let targetZ = p.tz;
+
+          if (state.mode === 'atom') {
+            if (p.role === 'nucleus') {
+              const theta = p.nucTheta + state.time * p.nucSpeed;
+              const pulse = 1 + Math.sin(state.time * 3.1 + p.phase) * 0.13;
+              const r = p.nucRadius * (baseR / 150) * pulse;
+              targetX = r * Math.sin(p.nucPhi) * Math.cos(theta);
+              targetY = r * Math.sin(p.nucPhi) * Math.sin(theta);
+              targetZ = r * Math.cos(p.nucPhi);
+            } else {
+              const orb = ORBITS_3D[p.orbitIndex];
+              const a = p.angle + state.time * orb.speed * p.orbitSpeedMul;
+              const pt = orbitPoint3D(orb, p.orbitIndex, a, baseR, p.orbitOffset);
+              targetX = pt.x;
+              targetY = pt.y;
+              targetZ = pt.z;
+            }
+          } else {
+            if (p.isTextPoint) {
+              targetX = p.tx + Math.sin(state.time * 2.5 + p.phase) * 0.85;
+              targetY = p.ty + Math.cos(state.time * 2.3 + p.phase) * 0.85;
+              targetZ = p.tz + Math.sin(state.time * 2.0 + p.tx * 0.025) * 10;
+            } else {
+              const a = p.angle + state.time * 0.44 * p.orbitSpeedMul;
+              targetX = Math.cos(a) * (haloRx + p.orbitOffset * 1.4);
+              targetY = Math.sin(a) * (haloRy + p.orbitOffset * 1.1);
+              targetZ = Math.sin(a * 2 + state.time) * 32;
+            }
+          }
+
+          const spring = p.isTextPoint ? 0.115 : 0.088;
+          p.vx += (targetX - p.x) * spring;
+          p.vy += (targetY - p.y) * spring;
+          p.vz += (targetZ - p.z) * spring;
+
+          // Project current position to check 2D pointer repulsion
+          const curProj = project3D(p.x, p.y, p.z, center);
+          if (state.pointer.active) {
+            const dx = curProj.sx - state.pointer.x;
+            const dy = curProj.sy - state.pointer.y;
+            const distSq = dx * dx + dy * dy;
+            const radius = 88;
+            if (distSq < radius * radius && distSq > 0.01) {
+              const dist = Math.sqrt(distSq);
+              const push = ((radius - dist) / radius) * 5.6;
+              p.vx += (dx / dist) * push;
+              p.vy += (dy / dist) * push;
+              p.vz += push * 0.6;
+            }
+          }
+
+          p.vx *= 0.80;
+          p.vy *= 0.80;
+          p.vz *= 0.80;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.z += p.vz;
+
+          const proj = project3D(p.x, p.y, p.z, center);
+          p.sx = proj.sx;
+          p.sy = proj.sy;
+          p.scale = proj.scale;
+          p.depth = proj.depth;
+        }
+
+        // Quantum connection web behind particles
+        drawQuantumWeb(pal);
+
+        // Draw point atoms with 3D depth shading & energy bloom
+        ctx.save();
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const color = pal.colors[p.colorIndex % pal.colors.length];
+          const depthAlpha = Math.max(0.32, Math.min(1, 0.82 - p.depth / 420));
+          const size = Math.max(0.9, state.basePointSize * p.sizeMul * p.scale * (p.isTextPoint ? 1.02 : 0.9));
+
+          ctx.globalAlpha = depthAlpha;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, size, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          if (p.isTextPoint || p.role === 'nucleus') {
+            // Soft outer glow halo on front-facing particles
+            if (p.depth < 40) {
+              ctx.globalAlpha = depthAlpha * 0.22;
+              ctx.beginPath();
+              ctx.arc(p.sx, p.sy, size * 2.1, 0, Math.PI * 2);
+              ctx.fillStyle = color;
+              ctx.fill();
+            }
+            // Crisp white hot core
+            ctx.globalAlpha = Math.min(1, depthAlpha + 0.15);
+            ctx.beginPath();
+            ctx.arc(p.sx, p.sy, size * 0.44, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+
+        // Shooting tracer electrons
+        drawShootingTracers(center, baseR, pal);
+
+        state.animId = requestAnimationFrame(tick);
+      }
+
+      function styleToggleBtn(btn, isOn) {
+        btn.textContent = isOn ? 'On' : 'Off';
+        btn.className = isOn
+          ? 'rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-[11px] font-medium text-sky-300'
+          : 'rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1 text-[11px] font-medium text-slate-400';
+      }
+
+      // Event Listeners
+      textForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleTextInput(textInput.value);
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = btn.getAttribute('data-preset') || 'KTB';
+          textInput.value = preset;
+          handleTextInput(preset);
+        });
+      });
+
+      atomModeBtn.addEventListener('click', () => {
+        applyAtomMode(true);
+        showToast('Atom Circle Mode');
+      });
+
+      stopCycleBtn.addEventListener('click', () => {
+        stopCycle();
+        updateStatusUI();
+        showToast('Story Loop stopped');
+      });
+
+      scatterBtn.addEventListener('click', () => {
+        scatterParticles();
+      });
+
+      settingsToggleBtn.addEventListener('click', () => {
+        const isHidden = settingsPanel.classList.toggle('hidden');
+        settingsToggleBtn.setAttribute('aria-expanded', String(!isHidden));
+      });
+
+      closeSettingsBtn.addEventListener('click', () => {
+        settingsPanel.classList.add('hidden');
+        settingsToggleBtn.setAttribute('aria-expanded', 'false');
+      });
+
+      document.querySelectorAll('.palette-dot').forEach((dot) => {
+        dot.addEventListener('click', () => {
+          const key = dot.getAttribute('data-palette');
+          if (!key || !PALETTES[key]) return;
+          state.paletteKey = key;
+          document.querySelectorAll('.palette-dot').forEach((d) => d.classList.remove('active'));
+          dot.classList.add('active');
+          updateStatusUI();
+        });
+      });
+
+      pointSizeRange.addEventListener('input', () => {
+        state.basePointSize = parseFloat(pointSizeRange.value);
+        pointSizeVal.textContent = `${state.basePointSize.toFixed(1)} px`;
+      });
+
+      toggleRingsBtn.addEventListener('click', () => {
+        state.showRings = !state.showRings;
+        styleToggleBtn(toggleRingsBtn, state.showRings);
+      });
+
+      toggleWebBtn.addEventListener('click', () => {
+        state.showWeb = !state.showWeb;
+        styleToggleBtn(toggleWebBtn, state.showWeb);
+      });
+
+      toggleTiltBtn.addEventListener('click', () => {
+        state.enableTilt = !state.enableTilt;
+        styleToggleBtn(toggleTiltBtn, state.enableTilt);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        state.pointer.x = px;
+        state.pointer.y = py;
+        state.pointer.active = true;
+
+        if (state.enableTilt) {
+          const nx = (px / state.width - 0.5) * 2;
+          const ny = (py / state.height - 0.5) * 2;
+          state.targetRotY = nx * 0.42;
+          state.targetRotX = -ny * 0.34;
+        }
+      });
+
+      canvas.addEventListener('pointerleave', () => {
+        state.pointer.active = false;
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        state.pointer.x = e.clientX - rect.left;
+        state.pointer.y = e.clientY - rect.top;
+        state.pointer.active = true;
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        initParticles();
+        updateStatusUI();
+        if (state.animId) cancelAnimationFrame(state.animId);
+        state.animId = requestAnimationFrame(tick);
+      });
+    })();
+  </script>
+</body>
+</html>
